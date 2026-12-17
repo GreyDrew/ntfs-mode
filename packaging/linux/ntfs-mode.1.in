@@ -1,0 +1,14 @@
+.TH NTFS\-MODE 1 "@DATE@" "ntfs\-mode @VERSION@" "User Commands"
+.SH NAME
+ntfs\-mode \- NTFS forensic triage from the command line
+.SH SYNOPSIS
+.B ntfs\-mode
+.RI [ options ]
+.SH DESCRIPTION
+Command\-line tool for journal-based reconstruction of NTFS disk images and extracted artifacts. Run
+.B ntfs\-mode \-\-help
+for the available options.
+.SH BUGS
+https://github.com/GreyDrew/ntfs\-mode/issues
+.SH SEE ALSO
+.BR ntfs\-mode\-viewer (1)

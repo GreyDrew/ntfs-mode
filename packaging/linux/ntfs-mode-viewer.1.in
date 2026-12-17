@@ -1,0 +1,14 @@
+.TH NTFS\-MODE\-VIEWER 1 "@DATE@" "ntfs\-mode @VERSION@" "User Commands"
+.SH NAME
+ntfs\-mode\-viewer \- NTFS forensic reconstructed-journal viewer
+.SH SYNOPSIS
+.B ntfs\-mode\-viewer
+.SH DESCRIPTION
+Desktop front end for
+.BR ntfs\-mode (1).
+It reads NTFS disk images and extracted artifacts and presents records, a timeline
+and findings for examiner review.
+.SH BUGS
+https://github.com/GreyDrew/ntfs\-mode/issues
+.SH SEE ALSO
+.BR ntfs\-mode (1)

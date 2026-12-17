@@ -32,6 +32,8 @@ __pycache__/
 #Signing keys and certificates: never commit these
 *.pfx
 *.p12
+*.key
+*.pvk
 
 Editors and OS (keep the shared VS Code tasks)
 .vscode/*
@@ -39,4 +41,3 @@ Editors and OS (keep the shared VS Code tasks)
 .idea/
 .DS_Store
 Thumbs.db
-/packaging/

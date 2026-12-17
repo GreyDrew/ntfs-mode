@@ -1,0 +1,69 @@
+# Copyright 2026 Midg.Inc Forensics. Licensed under the Apache License, Version 2.0.
+# Template: packaging/linux/build-rpm.sh fills in @VERSION@ and @CHANGELOG_DATE@.
+#
+# The viewer is a frozen bundle (Python, Qt and the engine in one folder), so rpm must not
+# strip it, scan it for dependencies or split out debug files.
+%global debug_package %{nil}
+%global __os_install_post %{nil}
+%global _build_id_links none
+
+Name:           ntfs-mode-viewer
+Version:        @VERSION@
+Release:        1%{?dist}
+Summary:        NTFS forensic reconstructed journal viewer
+License:        Apache-2.0
+URL:            https://github.com/GreyDrew/ntfs-mode
+Source0:        %{name}-%{version}.tar.gz
+ExclusiveArch:  x86_64 aarch64
+AutoReqProv:    no
+# Libraries Qt's xcb plugin loads that a minimal desktop may not have.
+Requires:       libxcb-cursor.so.0()(64bit)
+Requires:       libxkbcommon-x11.so.0()(64bit)
+BuildRequires:  desktop-file-utils
+
+%description
+ntfs-mode viewer is the desktop front end for ntfs-mode, an NTFS forensic
+triage tool. It reads disk images and extracted artifacts ($UsnJrnl, $MFT,
+$LogFile, $Secure and $Bitmap) and presents records, a timeline and findings
+for examiner review. The package also installs the ntfs-mode command-line
+tool.
+
+%prep
+%autosetup
+
+%build
+# Nothing to build here: packaging/linux/build-rpm.sh freezes the viewer beforehand.
+
+%install
+install -d %{buildroot}/opt/%{name}
+cp -a freeze/. %{buildroot}/opt/%{name}/
+install -d %{buildroot}%{_bindir}
+ln -s /opt/%{name}/ntfs-mode-viewer %{buildroot}%{_bindir}/ntfs-mode-viewer
+ln -s /opt/%{name}/ntfs-mode %{buildroot}%{_bindir}/ntfs-mode
+install -Dm644 ntfs-mode-viewer.desktop \
+    %{buildroot}%{_datadir}/applications/ntfs-mode-viewer.desktop
+install -Dm644 ntfs-mode-viewer.png \
+    %{buildroot}%{_datadir}/icons/hicolor/512x512/apps/ntfs-mode-viewer.png
+install -Dm644 ntfs-mode-viewer.metainfo.xml \
+    %{buildroot}%{_datadir}/metainfo/io.github.GreyDrew.NtfsModeViewer.metainfo.xml
+install -Dm644 ntfs-mode-viewer.1 %{buildroot}%{_mandir}/man1/ntfs-mode-viewer.1
+install -Dm644 ntfs-mode.1 %{buildroot}%{_mandir}/man1/ntfs-mode.1
+gzip -9n %{buildroot}%{_mandir}/man1/*.1
+
+%check
+desktop-file-validate %{buildroot}%{_datadir}/applications/ntfs-mode-viewer.desktop
+
+%files
+%license LICENSE NOTICE THIRD_PARTY_NOTICES.md
+/opt/%{name}
+%{_bindir}/ntfs-mode-viewer
+%{_bindir}/ntfs-mode
+%{_datadir}/applications/ntfs-mode-viewer.desktop
+%{_datadir}/icons/hicolor/512x512/apps/ntfs-mode-viewer.png
+%{_datadir}/metainfo/io.github.GreyDrew.NtfsModeViewer.metainfo.xml
+%{_mandir}/man1/ntfs-mode-viewer.1*
+%{_mandir}/man1/ntfs-mode.1*
+
+%changelog
+* @CHANGELOG_DATE@ Theophelus Chirambiwa (GreyDrew) <noreply@github.com> - @VERSION@-1
+- Packaged release @VERSION@.

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Midg.Inc Forensics. This file is released under CC0-1.0. -->
+<component type="desktop-application">
+  <id>io.github.GreyDrew.NtfsModeViewer</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <name>ntfs-mode viewer</name>
+  <summary>NTFS forensic journal-based reconstruction for disk images and extracted artifacts</summary>
+  <description>
+    <p>
+      ntfs-mode viewer is the desktop front end for ntfs-mode. It reads NTFS disk images
+      and extracted artifacts and presents records, a timeline and findings for examiner
+      review.
+    </p>
+  </description>
+  <launchable type="desktop-id">ntfs-mode-viewer.desktop</launchable>
+  <url type="homepage">https://github.com/GreyDrew/ntfs-mode</url>
+  <url type="bugtracker">https://github.com/GreyDrew/ntfs-mode/issues</url>
+  <developer_name>Midg.Inc Forensics</developer_name>
+  <provides>
+    <binary>ntfs-mode-viewer</binary>
+  </provides>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

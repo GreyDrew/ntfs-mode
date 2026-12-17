@@ -1,0 +1,65 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Midg.Inc Forensics. Licensed under the Apache License, Version 2.0.
+     WiX v5 source for the ntfs-mode installer. Built by packaging/windows/build-msi.ps1,
+     which passes every $(var.*) value below on the command line. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <!-- The UpgradeCode is the one the earlier cx_Freeze installer used, so this replaces it. -->
+  <Package Name="ntfs-mode viewer"
+           Manufacturer="$(var.Manufacturer)"
+           Version="$(var.Version)"
+           UpgradeCode="E2EBA7E6-7C6A-4AF3-94DD-9CB3BE3EBB2D"
+           Scope="perMachine">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of ntfs-mode is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- Add/Remove Programs entry. -->
+    <Icon Id="AppIcon" SourceFile="$(var.IconFile)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/GreyDrew/ntfs-mode/issues" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/GreyDrew/ntfs-mode" />
+
+    <!-- Wizard: install-folder page, license page, project images. -->
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.BannerBmp)" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.DialogBmp)" />
+    <ui:WixUI Id="WixUI_InstallDir" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="ntfs-mode" />
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="ntfs-mode viewer and command-line tool" Level="1" AllowAdvertise="no">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="ViewerExe" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <!-- Everything the freeze produced, except the viewer executable (it gets the shortcut). -->
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.FreezeDir)\**">
+        <Exclude Files="$(var.FreezeDir)\ntfs-mode-viewer.exe" />
+      </Files>
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <Component Id="ViewerExe" Directory="INSTALLFOLDER">
+      <File Id="ViewerExeFile" Source="$(var.FreezeDir)\ntfs-mode-viewer.exe" KeyPath="yes">
+        <!-- Start menu entry, directly in the Start menu's program list. -->
+        <Shortcut Id="StartMenuShortcut"
+                  Directory="ProgramMenuFolder"
+                  Name="ntfs-mode viewer"
+                  Description="NTFS forensic triage for disk images and extracted artifacts"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Advertise="no" />
+      </File>
+    </Component>
+
+  </Fragment>
+</Wix>
+
