@@ -1,0 +1,301 @@
+/// Sleuthkit bodyfile format output (pipe-delimited, used by mactime/log2timeline).
+///
+/// Format: `0|full_path|mft_entry|0|0|0|file_size|atime|mtime|ctime|crtime`
+use std::io::Write;
+
+use anyhow::Result;
+
+use ntfs_core::mft::MftEntry;
+use ntfs_core::rewind::ResolvedRecord;
+
+/// Export resolved USN records to Sleuthkit bodyfile format.
+pub fn export_body<W: Write>(
+    records: &[ResolvedRecord],
+    mft_entries: Option<&[MftEntry]>,
+    writer: &mut W,
+) -> Result<()> {
+    for resolved in records {
+        let r = &resolved.record;
+        let mft = mft_entries.and_then(|entries| {
+            entries.iter().find(|entry| {
+                entry.entry_number == r.mft_entry && entry.sequence_number == r.mft_sequence
+            })
+        });
+        let size = mft.map_or(0, |entry| entry.file_size);
+        let atime = mft
+            .and_then(|entry| entry.si_accessed)
+            .map_or(0, |time| time.timestamp());
+        let mtime = mft
+            .and_then(|entry| entry.si_modified)
+            .map_or(0, |time| time.timestamp());
+        let ctime = mft
+            .and_then(|entry| entry.si_mft_modified)
+            .map_or(0, |time| time.timestamp());
+        let crtime = mft
+            .and_then(|entry| entry.si_created)
+            .map_or(0, |time| time.timestamp());
+        writeln!(
+            writer,
+            "0|{}|{}|0|0|0|{}|{}|{}|{}|{}",
+            resolved.full_path, r.mft_entry, size, atime, mtime, ctime, crtime
+        )?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::usn::{FileAttributes, UsnReason, UsnRecord};
+    use chrono::{DateTime, Utc};
+    use ntfs_core::rewind::ResolvedRecord;
+
+    fn make_record(
+        filename: &str,
+        full_path: &str,
+        parent_path: &str,
+        mft_entry: u64,
+        timestamp_secs: i64,
+        reason: UsnReason,
+    ) -> ResolvedRecord {
+        ResolvedRecord {
+            record: UsnRecord {
+                mft_entry,
+                mft_sequence: 3,
+                parent_mft_entry: 50,
+                parent_mft_sequence: 1,
+                usn: 12345,
+                timestamp: DateTime::from_timestamp(timestamp_secs, 0).unwrap(),
+                reason,
+                filename: filename.into(),
+                file_attributes: FileAttributes::ARCHIVE,
+                source_info: 0,
+                security_id: 0,
+                major_version: 2,
+            },
+            full_path: full_path.into(),
+            parent_path: parent_path.into(),
+            source: ntfs_core::rewind::RecordSource::Allocated,
+        }
+    }
+
+    #[test]
+    fn test_body_single_record() {
+        let resolved = vec![make_record(
+            "test.exe",
+            ".\\temp\\test.exe",
+            ".\\temp",
+            100,
+            1700000000,
+            UsnReason::FILE_CREATE,
+        )];
+        let mut buf = Vec::new();
+        export_body(&resolved, None, &mut buf).unwrap();
+        let output = String::from_utf8(buf).unwrap();
+        let fields: Vec<&str> = output.trim().split('|').collect();
+        assert_eq!(fields.len(), 11);
+        assert_eq!(fields[0], "0");
+        assert_eq!(fields[1], ".\\temp\\test.exe");
+        assert_eq!(fields[2], "100");
+        assert_eq!(fields[3], "0");
+        assert_eq!(fields[4], "0");
+        assert_eq!(fields[5], "0");
+        assert_eq!(fields[6], "0");
+        assert_eq!(fields[7], "0");
+        assert_eq!(fields[8], "0");
+        assert_eq!(fields[9], "0");
+        assert_eq!(fields[10], "0");
+    }
+
+    #[test]
+    fn test_body_multiple_records() {
+        let resolved = vec![
+            make_record(
+                "a.txt",
+                ".\\docs\\a.txt",
+                ".\\docs",
+                10,
+                1700000000,
+                UsnReason::FILE_CREATE,
+            ),
+            make_record(
+                "b.log",
+                ".\\logs\\b.log",
+                ".\\logs",
+                20,
+                1700001000,
+                UsnReason::DATA_EXTEND,
+            ),
+        ];
+        let mut buf = Vec::new();
+        export_body(&resolved, None, &mut buf).unwrap();
+        let output = String::from_utf8(buf).unwrap();
+        let lines: Vec<&str> = output.trim().lines().collect();
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].contains(".\\docs\\a.txt"));
+        assert!(lines[1].contains(".\\logs\\b.log"));
+        assert!(lines[1].contains("|0|0|0|0"));
+    }
+
+    #[test]
+    fn test_body_empty_input() {
+        let resolved: Vec<ResolvedRecord> = vec![];
+        let mut buf = Vec::new();
+        export_body(&resolved, None, &mut buf).unwrap();
+        let output = String::from_utf8(buf).unwrap();
+        assert!(output.is_empty());
+    }
+
+    /// A writer that fails after writing a specified number of bytes.
+    struct FailWriter {
+        remaining: usize,
+    }
+
+    impl std::io::Write for FailWriter {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            if self.remaining == 0 {
+                return Err(std::io::Error::other("write failed"));
+            }
+            let n = buf.len().min(self.remaining);
+            self.remaining -= n;
+            Ok(n)
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn test_body_write_error_propagated() {
+        let resolved = vec![make_record(
+            "test.exe",
+            ".\\temp\\test.exe",
+            ".\\temp",
+            100,
+            1700000000,
+            UsnReason::FILE_CREATE,
+        )];
+        let mut writer = FailWriter { remaining: 5 };
+        let result = export_body(&resolved, None, &mut writer);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_body_flush_on_success() {
+        // Ample capacity: every write succeeds and export reaches writer.flush().
+        let resolved = vec![make_record(
+            "a.txt",
+            ".\\a.txt",
+            ".\\",
+            1,
+            1_700_000_000,
+            UsnReason::FILE_CREATE,
+        )];
+        let mut writer = FailWriter { remaining: 1 << 20 };
+        assert!(export_body(&resolved, None, &mut writer).is_ok());
+    }
+
+    #[test]
+    fn test_body_write_error_immediate_fail() {
+        // Writer that fails on the very first write attempt, ensuring the
+        // writeln! formatting line (line 18) is covered when write_fmt fails
+        // immediately without accepting any bytes.
+        let resolved = vec![make_record(
+            "test.exe",
+            ".\\temp\\test.exe",
+            ".\\temp",
+            100,
+            1700000000,
+            UsnReason::FILE_CREATE,
+        )];
+        let mut writer = FailWriter { remaining: 0 };
+        let result = export_body(&resolved, None, &mut writer);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_body_verifies_all_timestamp_fields() {
+        // Ensure the writeln! line 19 is exercised with different timestamps
+        let resolved = vec![make_record(
+            "data.bin",
+            ".\\root\\data.bin",
+            ".\\root",
+            999,
+            1234567890,
+            UsnReason::DATA_EXTEND | UsnReason::CLOSE,
+        )];
+        let mut buf = Vec::new();
+        export_body(&resolved, None, &mut buf).unwrap();
+        let output = String::from_utf8(buf).unwrap();
+        // Verify all 4 timestamp fields in the bodyfile line
+        let fields: Vec<&str> = output.trim().split('|').collect();
+        assert_eq!(fields[7], "0");
+        assert_eq!(fields[8], "0");
+        assert_eq!(fields[9], "0");
+        assert_eq!(fields[10], "0");
+    }
+
+    #[test]
+    fn test_body_uses_mft_times_and_size() {
+        let resolved = vec![make_record(
+            "data.bin",
+            ".\\root\\data.bin",
+            ".\\root",
+            999,
+            1234567890,
+            UsnReason::DATA_EXTEND,
+        )];
+        let time = |s: &str| DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc);
+        let mft = vec![MftEntry {
+            entry_number: 999,
+            sequence_number: 3,
+            filename: "data.bin".into(),
+            parent_entry: 50,
+            parent_sequence: 1,
+            is_directory: false,
+            is_in_use: true,
+            si_created: Some(time("2020-01-01T00:00:00Z")),
+            si_modified: Some(time("2021-01-01T00:00:00Z")),
+            si_mft_modified: Some(time("2022-01-01T00:00:00Z")),
+            si_accessed: Some(time("2023-01-01T00:00:00Z")),
+            fn_created: None,
+            fn_modified: None,
+            fn_mft_modified: None,
+            fn_accessed: None,
+            full_path: ".\\root\\data.bin".into(),
+            file_size: 4096,
+            has_ads: false,
+        }];
+        let mut buf = Vec::new();
+        export_body(&resolved, Some(&mft), &mut buf).unwrap();
+        let output = String::from_utf8(buf).unwrap();
+        let fields: Vec<&str> = output.trim().split('|').collect();
+        assert_eq!(fields[6], "4096");
+        assert_eq!(fields[7], "1672531200");
+        assert_eq!(fields[8], "1609459200");
+        assert_eq!(fields[9], "1640995200");
+        assert_eq!(fields[10], "1577836800");
+    }
+
+    #[test]
+    fn test_body_writeln_format_exact_line() {
+        // Directly exercise the writeln! on line 18 and verify exact output format.
+        // Uses a BufWriter to ensure the write path through write_fmt is fully covered.
+        let resolved = vec![make_record(
+            "payload.dll",
+            ".\\Windows\\System32\\payload.dll",
+            ".\\Windows\\System32",
+            42,
+            1600000000,
+            UsnReason::FILE_DELETE | UsnReason::CLOSE,
+        )];
+        let mut buf = std::io::BufWriter::new(Vec::new());
+        export_body(&resolved, None, &mut buf).unwrap();
+        let output = String::from_utf8(buf.into_inner().unwrap()).unwrap();
+        assert_eq!(
+            output.trim(),
+            "0|.\\Windows\\System32\\payload.dll|42|0|0|0|0|0|0|0|0"
+        );
+    }
+}

@@ -1,0 +1,42 @@
+#Rust
+/target/
+/fuzz/target/
+/fuzz/corpus/
+/fuzz/artifacts/
+**/*.rs.bk
+tarpaulin-report.json
+tests/data/
+.DS_Store
+triage.html
+tests/output/
+precision_recall.html
+
+# Viewer and engine bridge build output
+/build/
+/.build/
+/dist/
+/*.msi
+/*.msix
+install.log
+/viewer/build/
+/viewer/dist/
+/target/
+/engine-bridge/target/
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+#Signing keys and certificates: never commit these
+*.pfx
+*.p12
+
+Editors and OS (keep the shared VS Code tasks)
+.vscode/*
+!.vscode/tasks.json
+.idea/
+.DS_Store
+Thumbs.db
+/packaging/

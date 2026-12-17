@@ -1,0 +1,18 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "ntfs-mode-engine"
+dynamic = ["version"]
+description = "Runs the ntfs-mode engine in-process for the ntfs-mode viewer"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+classifiers = [
+  "Programming Language :: Rust",
+  "Topic :: Security",
+]
+
+[tool.maturin]
+features = ["pyo3/extension-module"]
+module-name = "ntfs_mode_engine"

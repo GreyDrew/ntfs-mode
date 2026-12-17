@@ -1,0 +1,79 @@
+ntfs-mode
+Copyright 2026 Midg.Inc Forensics
+Owner: Theophelus Chirambiwa (GreyDrew)
+
+This product builds on usnjrnl-forensic
+(https://github.com/SecurityRonin/usnjrnl-forensic),
+Copyright 2024 Security Ronin, licensed under the Apache License, Version 2.0.
+It depends on ntfs-core and ntfs-forensic by Security Ronin, used
+unmodified from crates.io under the Apache License, Version 2.0. 
+The original work is the foundation of this tool. The full licence text is in
+the LICENSE file. 
+
+Modifications made by Midg.Inc Forensics:
+* Renamed the tool and binary to ntfs-mode.
+* Disk images: raw, split raw and E01 (EWF v1) are read through one code path;
+  NTFS partitions can be listed (--list-partitions) and chosen (--partition),
+  and automatic selection skips partitions that hold no readable $UsnJrnl:$J
+  and reports why.
+* Added extraction and parsing of $Secure:$SDS (owner and ACL per file) and of
+  $Bitmap (cluster allocation), with a pass over $MFT that joins them, and a
+  statement of whether a deleted file's old clusters are still free. MFT-backed
+  outputs also include the current file size, timestamps, attributes, ADS state,
+  owner, cluster status, and a created-time comparison between
+  $STANDARD_INFORMATION and $FILE_NAME.
+* Carving of unallocated space is limited to free clusters by default
+  (--carve-scope); the whole partition remains available.
+* $LogFile: update-sequence fixups are applied before USN records are
+  extracted, the LSN shown for a record without its own LSN is corrected, and
+  implausible records are set aside (--include-implausible keeps them).
+* Added a $LogFile operation scan for file-record initialization/deallocation
+  and directory-index additions/removals. It reports operation counts and
+  findings for removed index entries. It does not join records spanning pages,
+  and its record layout has not been validated against real $LogFile data.
+* Added standalone $I30 support (--i30): fixed-up directory index pages are
+  scanned, live entries are counted, and complete plausible entries remaining
+  in index slack are reported as findings. $I30 is not extracted automatically
+  from images; this parser has not been validated against real-image data.
+* Added MFT-derived data-location fields to CSV, JSON Lines, SQLite, TLN and XML
+  output: resident/non-resident/sparse data kind, cluster runs, LCNs, volume
+  offsets, disk offsets when known, and MFT-record offsets. Locations describe
+  the unnamed $DATA attribute in the base MFT record; an $ATTRIBUTE_LIST can
+  make its run list incomplete. They describe the acquired MFT state, not the
+  historical location of data at the time of a journal event.
+* Added a findings file (--findings, --findings-text) that combines what $MFT,
+  $MFTMirr, $LogFile, $UsnJrnl, $Secure and $Bitmap show, keeping facts apart
+  from interpretation. Findings cover journal windows and suspected clearing,
+  ghost and set-aside $LogFile records, MFT entry reuse and timestamp conflicts,
+  timestomp and timestamp-precision patterns, $MFTMirr consistency, unusual
+  owners and malformed security headers, deleted-file cluster state, USN/MFT
+  carving, rename/delete/overwrite bursts, $LogFile replay and optional $I30
+  slack.
+* Added flags: --partition, --list-partitions, --tree, --quick-scan,
+  --deep-scan, --quiet, --json-status, --timing, --include-implausible,
+  --carve-scope, --sds, --bitmap, --boot, --i30, --findings, --findings-text.
+* Added XML 1.0 escaping and MFT-backed size and timestamps in bodyfile output.
+* New source files include the bitmap, bodytimes, findings, i30, location,
+  logfile, mftscan, scansummary and secure modules, tests/image_formats.rs,
+  and docs/CLI.md and docs/FINDINGS_FORMAT.md. Modified source files carry a
+  notice at the top.
+* The command line now lives in the library (src/cli.rs), so a program can run
+  it in-process with progress and cancel hooks. Each --jsonl record carries a
+  source (allocated, carved or ghost).
+* The HTML triage report was rebuilt from the findings (src/output/triage_report.rs)
+  and the original report module and its tests were removed. New flags:
+  --case-evidence, --case-examiner, --case-email, --case-notes, --hash-md5,
+  --hash-sha1, --hash-sha256.
+* Removed files that belong to the original project's own site, planning and
+  measurements, or that do not fit ntfs-mode. Every removed file is listed in
+  REMOVED_FILES.md.
+* README.md, CONTRIBUTING.md, SECURITY.md and CHANGELOG.md were rewritten or
+  edited for ntfs-mode.
+* licenses/, THIRD_PARTY_NOTICES.md, MANIFESTO.md, packaging/
+  and tests/RESULTS.md.
+
+Some of the modifications were prepared with the help of automated coding
+tools, and were built and tested by the maintainer.
+
+The viewer uses PySide6 (Qt for Python), licensed under the GNU Lesser General
+Public License, version 3. See THIRD_PARTY_NOTICES.md and the licenses/ folder.

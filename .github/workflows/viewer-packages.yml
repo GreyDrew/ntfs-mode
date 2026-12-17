@@ -1,0 +1,90 @@
+# Copyright 2026 Midg.Inc Forensics. Licensed under the Apache License, Version 2.0.
+# Builds the viewer packages: a Windows MSI and MSIX, a Linux AppImage and RPM, and (on
+# request) an experimental macOS disk image. Separate from the cargo-dist release workflow,
+# which builds the command-line tool.
+name: Viewer packages
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: "Also build the experimental macOS disk image"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.14"
+
+jobs:
+  windows:
+    name: Windows MSI and MSIX
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the command-line tool
+        run: cargo build --release --features image
+      - name: Build the engine bridge and install the viewer
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip maturin "cx-Freeze>=8.7"
+          maturin build --release --manifest-path engine-bridge/Cargo.toml --out wheels
+          $wheel = (Get-ChildItem wheels -Filter *.whl | Select-Object -First 1).FullName
+          python -m pip install $wheel ./viewer
+      - name: Install WiX
+        run: dotnet tool install --global wix --version 5.0.2
+      - name: Build the MSI and the test MSIX
+        shell: pwsh
+        run: ./packaging/windows/build-windows.ps1 -Python python -Targets Msi,MsixTest
+      - name: Build the Store MSIX (version tags only; needs packaging/windows/store.json filled in)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: ./packaging/windows/build-windows.ps1 -Python python -SkipFreeze -Targets MsixStore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-packages
+          path: |
+            dist/*.msi
+            dist/*.msix
+
+  linux:
+    name: Linux AppImage and RPM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the build image
+        run: docker build -t ntfs-mode-build packaging/linux
+      - name: Build both packages and smoke-test them
+        run: docker run --rm -v "$PWD:/src" -w /src ntfs-mode-build bash packaging/linux/build-all.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: |
+            dist/*.AppImage
+            dist/*.rpm
+
+  macos:
+    name: macOS disk image (experimental)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.macos }}
+    runs-on: macos-14
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the disk image
+        run: bash packaging/macos/build-dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: dist/*.dmg

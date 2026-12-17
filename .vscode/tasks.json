@@ -1,0 +1,42 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "ntfs-mode: full check (Windows)",
+      "type": "shell",
+      "command": "powershell",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/check.ps1"],
+      "group": "test",
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "ntfs-mode: full check (Linux/macOS)",
+      "type": "shell",
+      "command": "bash ${workspaceFolder}/scripts/check.sh",
+      "group": "test",
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Rust: clippy",
+      "type": "shell",
+      "command": "cargo clippy --all-targets -- -D warnings",
+      "group": "build",
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "Rust: test",
+      "type": "shell",
+      "command": "cargo test",
+      "group": "test",
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "Preflight audit",
+      "type": "shell",
+      "command": "python ${workspaceFolder}/scripts/preflight.py",
+      "problemMatcher": []
+    }
+  ]
+}

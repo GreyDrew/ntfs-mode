@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ntfs-mode viewer
+GenericName=NTFS Forensic Triage
+Comment=NTFS artifact analysis for forensic examiners
+Exec=ntfs-mode-viewer
+Icon=ntfs-mode-viewer
+Terminal=false
+Categories=Utility;Security;
+Keywords=NTFS;forensics;DFIR;USN;MFT;
+StartupWMClass=ntfs-mode-viewer

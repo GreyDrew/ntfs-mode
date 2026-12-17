@@ -1,0 +1,82 @@
+# Modified by Midg.Inc Forensics (ntfs-mode), 2026. Originally part of usnjrnl-forensic,
+# Copyright 2024 Security Ronin, licensed under the Apache License 2.0. See NOTICE.
+[package]
+name = "ntfs-mode"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Forensic analysis of NTFS artifacts ($UsnJrnl, $MFT, $MFTMirr, $LogFile, $Secure, $Bitmap) from disk images, with path reconstruction and a findings report"
+license = "Apache-2.0"
+repository = "https://github.com/GreyDrew/ntfs-mode"
+homepage = "https://github.com/GreyDrew/ntfs-mode"
+authors = ["Theophelus Chirambiwa (GreyDrew)", "Midg.Inc Forensics"]
+readme = "README.md"
+keywords = ["ntfs", "forensics", "usn-journal", "mft", "dfir"]
+categories = ["command-line-utilities", "filesystem"]
+# Keep a published crate lean: ship src + tests/examples, but not dev config, the
+# viewer or the packaging notes. docs/CLI.md stays in because a test reads it.
+exclude = [
+    "/.github",
+    "/docs/GUI.md",
+    "/fuzz",
+    "/REMOVED_FILES.md",
+    "/engine-bridge",
+    "/viewer",
+    "/packaging",
+    "/licenses",
+    "/report",
+    "/tests/RESULTS.md",
+]
+
+[[bin]]
+name = "ntfs-mode"
+path = "src/main.rs"
+
+[dependencies]
+# CLI
+clap = { version = "4", features = ["derive"] }
+
+# Timestamps
+chrono = { version = "0.4", features = ["serde"] }
+
+# Data
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+csv = "1"
+
+# Parallelism
+rayon = "1.10"
+
+# Error handling
+anyhow = "1"
+
+# Logging
+log = "0.4"
+env_logger = "0.11"
+
+# SQLite output
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+# Temp directory for image extraction
+tempfile = "3"
+
+# Disk image support (optional, MIT-licensed)
+ewf = { version = "0.3", optional = true }
+# NTFS stack, from Security Ronin (crates.io, unmodified). The raw reader and
+# findings intelligence live in these crates; ntfs-mode integrates them.
+ntfs-core = "0.9"
+ntfs-forensic = "0.8"
+
+[features]
+default = []
+image = ["ewf"]
+
+[dev-dependencies]
+# Runs once before any test to enable log-macro argument evaluation under
+# coverage (the macros otherwise short-circuit when no max level is set).
+ctor = "0.2"
+
+# The profile that 'dist' will build with
+[profile.dist]
+inherits = "release"
+lto = "thin"

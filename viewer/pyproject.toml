@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ntfs-mode-viewer"
+dynamic = ["version"]
+description = "Desktop viewer for ntfs-mode"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+authors = [
+    { name = "Theophelus Chirambiwa (GreyDrew)" },
+    { name = "Midg.Inc Forensics" },
+]
+dependencies = [
+    "PySide6-Essentials>=6.6",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+freeze = ["cx-Freeze>=8.7"]
+
+[project.scripts]
+ntfs-mode-viewer = "ntfs_mode_viewer.__main__:main"
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.dynamic]
+version = { attr = "ntfs_mode_viewer.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+"ntfs_mode_viewer.ui" = ["resources/*.png"]
+
